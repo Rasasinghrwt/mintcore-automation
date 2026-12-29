@@ -76,7 +76,7 @@ export function VoiceButton({
       return;
     }
 
-    if (nativeMode) {
+    if (isNativeAndroid()) {
       if (listening) {
         void stopNativeSpeech();
         setListening(false);
@@ -87,8 +87,8 @@ export function VoiceButton({
         setListening(false);
         if (res.ok && res.transcript) {
           onTranscript(res.transcript);
-        } else if (res.error && res.error !== 'aborted') {
-          addToast(`Voice recognition error: ${res.error}`, 'error');
+        } else if (res.error && !res.error.includes('aborted')) {
+          addToast(res.error, 'error');
         }
       });
       return;

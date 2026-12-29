@@ -159,16 +159,17 @@ export function VoiceAgentModal() {
           void handleUserUtterance(res.transcript);
           return;
         }
-        if (res.error === 'no-speech') {
+        const errText = res.error || 'unknown';
+        if (errText.includes('no-speech')) {
           setStatusNote('No speech detected. Listening again...');
           window.setTimeout(() => startListeningTurn(), 300);
           return;
         }
-        if (res.error === 'aborted') {
+        if (errText.includes('aborted')) {
           setAgentState('idle');
           return;
         }
-        setStatusNote(`Mic error: ${res.error || 'unknown'}`);
+        setStatusNote(errText);
         setAgentState('idle');
       });
       return;

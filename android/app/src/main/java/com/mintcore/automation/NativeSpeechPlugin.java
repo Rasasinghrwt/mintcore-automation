@@ -35,20 +35,20 @@ public class NativeSpeechPlugin extends Plugin {
     @PluginMethod
     public void startListening(PluginCall call) {
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
-            requestPermissionForAlias("microphone", call, "microphonePermsCallback");
+            requestPermissionForAlias("microphone", call, "micPermsCallback");
             return;
         }
         beginRecognition(call);
     }
 
     @PermissionCallback
-    private void microphonePermsCallback(PluginCall call) {
+    private void micPermsCallback(PluginCall call) {
         if (getPermissionState("microphone") == PermissionState.GRANTED) {
             beginRecognition(call);
         } else {
             JSObject fail = new JSObject();
             fail.put("ok", false);
-            fail.put("error", "not-allowed");
+            fail.put("error", "NATIVE_SPEECH_ERROR: not-allowed");
             call.resolve(fail);
         }
     }
@@ -68,22 +68,32 @@ public class NativeSpeechPlugin extends Plugin {
         switch (error) {
             case SpeechRecognizer.ERROR_NO_MATCH:
             case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
-                return "no-speech";
+                return "NATIVE_SPEECH_ERROR: no-speech";
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
-                return "not-allowed";
+                return "NATIVE_SPEECH_ERROR: not-allowed";
             case SpeechRecognizer.ERROR_AUDIO:
-                return "audio-capture";
+                return "NATIVE_SPEECH_ERROR: audio-capture";
             case SpeechRecognizer.ERROR_NETWORK:
             case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
-                return "network";
+                return "NATIVE_SPEECH_ERROR: network";
             case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
-                return "busy";
+                return "NATIVE_SPEECH_ERROR: busy";
+            case SpeechRecognizer.ERROR_CLIENT:
+                return "NATIVE_SPEECH_ERROR: client";
             default:
-                return "speech-error-" + error;
+                return "NATIVE_SPEECH_ERROR: code-" + error;
         }
     }
 
     private void beginRecognition(PluginCall call) {
+        if (getActivity() == null) {
+            JSObject fail = new JSObject();
+            fail.put("ok", false);
+            fail.put("error", "NATIVE_SPEECH_ERROR: activity-unavailable");
+            call.resolve(fail);
+            return;
+        }
+
         String language = call.getString("language", "hi-IN");
         if (language == null || language.trim().isEmpty()) {
             language = "hi-IN";
@@ -94,7 +104,7 @@ public class NativeSpeechPlugin extends Plugin {
             if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
                 JSObject fail = new JSObject();
                 fail.put("ok", false);
-                fail.put("error", "Speech recognition not available on this device");
+                fail.put("error", "NATIVE_SPEECH_ERROR: Speech recognition not available on this device");
                 call.resolve(fail);
                 return;
             }
@@ -102,7 +112,7 @@ public class NativeSpeechPlugin extends Plugin {
             if (activeCall != null) {
                 JSObject aborted = new JSObject();
                 aborted.put("ok", false);
-                aborted.put("error", "aborted");
+                aborted.put("error", "NATIVE_SPEECH_ERROR: aborted");
                 activeCall.resolve(aborted);
                 activeCall = null;
             }
@@ -157,7 +167,7 @@ public class NativeSpeechPlugin extends Plugin {
                     if (transcript.isEmpty()) {
                         JSObject fail = new JSObject();
                         fail.put("ok", false);
-                        fail.put("error", "no-speech");
+                        fail.put("error", "NATIVE_SPEECH_ERROR: no-speech");
                         current.resolve(fail);
                     } else {
                         JSObject success = new JSObject();
@@ -180,6 +190,8 @@ public class NativeSpeechPlugin extends Plugin {
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             );
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, finalLanguage);
+            intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
 
             try {
@@ -189,7 +201,10 @@ public class NativeSpeechPlugin extends Plugin {
                 destroyRecognizer();
                 JSObject fail = new JSObject();
                 fail.put("ok", false);
-                fail.put("error", ex.getMessage() != null ? ex.getMessage() : "start-failed");
+                fail.put(
+                    "error",
+                    "NATIVE_SPEECH_ERROR: " + (ex.getMessage() != null ? ex.getMessage() : "start-failed")
+                );
                 call.resolve(fail);
             }
         });
@@ -197,12 +212,16 @@ public class NativeSpeechPlugin extends Plugin {
 
     @PluginMethod
     public void stopListening(PluginCall call) {
+        if (getActivity() == null) {
+            call.resolve();
+            return;
+        }
         getActivity().runOnUiThread(() -> {
             destroyRecognizer();
             if (activeCall != null) {
                 JSObject aborted = new JSObject();
                 aborted.put("ok", false);
-                aborted.put("error", "aborted");
+                aborted.put("error", "NATIVE_SPEECH_ERROR: aborted");
                 activeCall.resolve(aborted);
                 activeCall = null;
             }
