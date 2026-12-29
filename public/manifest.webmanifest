@@ -1,0 +1,19 @@
+{
+  "name": "MINTCORE AUTOMATION",
+  "short_name": "MINTCORE",
+  "description": "Personal autonomous AI assistant PWA for Hindi & English commands with honest execution reporting.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B1120",
+  "theme_color": "#0B1120",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

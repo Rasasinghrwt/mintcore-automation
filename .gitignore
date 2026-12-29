@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+server/node_modules/
+
+# Build output
+dist/
+
+# Environment files (secrets stay server-side only)
+.env
+.env.local
+server/.env
+
+# Logs & OS files
+*.log
+.DS_Store
+
+# Home workspace system directories (since project root is /home/antigravity)
+.android/
+.bash_logout
+.bashrc
+.cache/
+.dart-tool/
+.gemini/
+.gradle/
+.local/
+.npm/
+.profile
+.pub-cache/
+upload/
