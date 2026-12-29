@@ -1,5 +1,6 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
+  Accessibility,
   CheckCircle2,
   Download,
   OctagonAlert,
@@ -22,7 +23,12 @@ import {
   exportAllStorage,
   importAllStorage,
 } from '../core/safeStorage';
-import { getDefaultBackendUrl } from '../core/nativeBridge';
+import {
+  getDefaultBackendUrl,
+  isAccessibilityEnabled,
+  isNativeAndroid,
+  openAccessibilitySettings,
+} from '../core/nativeBridge';
 import { useChatStore } from '../store/chatStore';
 import { useScheduleStore } from '../store/scheduleStore';
 import { useSettingsStore } from '../store/settingsStore';
@@ -88,6 +94,7 @@ export function Settings() {
 
   const [healthStatus, setHealthStatus] = useState<string | null>(null);
   const [testingConn, setTestingConn] = useState(false);
+  const [accessibilityEnabled, setAccessibilityEnabled] = useState(false);
 
   const [prefKey, setPrefKey] = useState('');
   const [prefVal, setPrefVal] = useState('');
@@ -95,6 +102,15 @@ export function Settings() {
   const [projNotes, setProjNotes] = useState('');
 
   const importInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const refreshA11y = async () => {
+      setAccessibilityEnabled(await isAccessibilityEnabled());
+    };
+    void refreshA11y();
+    window.addEventListener('focus', refreshA11y);
+    return () => window.removeEventListener('focus', refreshA11y);
+  }, []);
 
   const handleTestConnection = async () => {
     const rawUrl = providerSettings.backendUrl.trim() || getDefaultBackendUrl();
@@ -368,9 +384,49 @@ export function Settings() {
         )}
       </section>
 
-      {/* 3. Permissions */}
+      {/* 3. Permissions & Accessibility */}
       <section className="rounded-2xl border border-slate-800 bg-[#111C2E] p-4 space-y-3">
-        <h2 className="text-sm font-semibold text-slate-100">3. Permissions</h2>
+        <h2 className="text-sm font-semibold text-slate-100">3. Permissions &amp; Accessibility</h2>
+
+        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Accessibility className="h-4 w-4 text-emerald-400" />
+              <span className="text-xs font-semibold text-slate-100">
+                Accessibility Full Control
+              </span>
+            </div>
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                accessibilityEnabled
+                  ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                  : 'border-purple-500/30 bg-purple-500/15 text-purple-300'
+              }`}
+            >
+              {isNativeAndroid()
+                ? accessibilityEnabled
+                  ? 'Enabled'
+                  : 'Disabled'
+                : 'Requires APK'}
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Allows MINTCORE to click buttons, type text, and automate multi-step flows inside other Android apps.
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await openAccessibilitySettings();
+              if (!res.ok && res.reason) {
+                addToast(res.reason, 'warning');
+              }
+            }}
+            className="min-h-[42px] w-full rounded-xl border border-slate-700 bg-[#111C2E] px-3 text-xs font-semibold text-slate-200 hover:border-emerald-500/50 transition"
+          >
+            Open Android Accessibility Settings
+          </button>
+        </div>
+
         <div className="space-y-2.5">
           {PERM_LABELS.map(({ key, label, desc }) => (
             <div

@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import type { ScheduleItem, ScheduleKind } from '../types';
 import { readStorage, writeStorage } from '../core/safeStorage';
+import { nextRunTime } from '../core/scheduler';
+import {
+  cancelNativeAlarm,
+  isNativeAndroid,
+  scheduleNativeAlarm,
+} from '../core/nativeBridge';
 import { uid } from '../core/taskEngine';
 
 export interface CreateScheduleInput {
@@ -30,6 +36,28 @@ function persistSchedules(schedules: ScheduleItem[]): void {
   writeStorage('mintcore.schedules', schedules);
 }
 
+function syncNativeSchedule(sched: ScheduleItem): void {
+  if (!isNativeAndroid()) return;
+  if (!sched.enabled) {
+    void cancelNativeAlarm(sched.id);
+    return;
+  }
+  const next = nextRunTime(sched);
+  if (!next) return;
+  const [hRaw, mRaw] = sched.time.split(':');
+  const hour = Number.parseInt(hRaw ?? '9', 10) || 0;
+  const minute = Number.parseInt(mRaw ?? '0', 10) || 0;
+  void scheduleNativeAlarm({
+    id: sched.id,
+    title: sched.title,
+    command: sched.command,
+    triggerAtMs: next.getTime(),
+    repeatDaily: sched.kind === 'daily',
+    hour,
+    minute,
+  });
+}
+
 export const useScheduleStore = create<ScheduleState>((set, get) => ({
   schedules: loadSchedules(),
 
@@ -48,21 +76,29 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
     const next = [item, ...get().schedules];
     persistSchedules(next);
     set({ schedules: next });
+    syncNativeSchedule(item);
     return item;
   },
 
   toggleSchedule: (id) => {
-    const next = get().schedules.map((s) =>
-      s.id === id ? { ...s, enabled: !s.enabled } : s
-    );
+    let toggled: ScheduleItem | undefined;
+    const next = get().schedules.map((s) => {
+      if (s.id !== id) return s;
+      toggled = { ...s, enabled: !s.enabled };
+      return toggled;
+    });
     persistSchedules(next);
     set({ schedules: next });
+    if (toggled) syncNativeSchedule(toggled);
   },
 
   deleteSchedule: (id) => {
     const next = get().schedules.filter((s) => s.id !== id);
     persistSchedules(next);
     set({ schedules: next });
+    if (isNativeAndroid()) {
+      void cancelNativeAlarm(id);
+    }
   },
 
   markScheduleRun: (id, timestamp = Date.now()) => {

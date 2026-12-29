@@ -29,8 +29,33 @@ interface NativeSpeechPluginInterface {
   stopListening(): Promise<void>;
 }
 
+interface ScreenAgentPluginInterface {
+  isAccessibilityEnabled(): Promise<{ enabled: boolean }>;
+  openAccessibilitySettings(): Promise<NativeActionResult>;
+  clickByText(options: { text: string }): Promise<NativeActionResult>;
+  typeText(options: { text: string }): Promise<NativeActionResult>;
+  globalAction(options: { action: string }): Promise<NativeActionResult>;
+  openUrl(options: { url: string }): Promise<NativeActionResult>;
+}
+
+interface NativeSchedulerPluginInterface {
+  scheduleAlarm(options: {
+    id: string;
+    title: string;
+    command: string;
+    triggerAtMs: number;
+    repeatDaily: boolean;
+    hour: number;
+    minute: number;
+  }): Promise<NativeActionResult>;
+  cancelAlarm(options: { id: string }): Promise<NativeActionResult>;
+  getPendingTask(): Promise<{ command: string | null }>;
+}
+
 const AppLauncher = registerPlugin<AppLauncherPluginInterface>('AppLauncher');
 const NativeSpeech = registerPlugin<NativeSpeechPluginInterface>('NativeSpeech');
+const ScreenAgent = registerPlugin<ScreenAgentPluginInterface>('ScreenAgent');
+const NativeScheduler = registerPlugin<NativeSchedulerPluginInterface>('NativeScheduler');
 
 export const NATIVE_BACKEND_URL = 'https://mintcore-automation.rasarawat6644.workers.dev';
 
@@ -58,6 +83,77 @@ export async function stopNativeSpeech(): Promise<void> {
     await NativeSpeech.stopListening();
   } catch {
     // Ignore stop errors
+  }
+}
+
+export async function isAccessibilityEnabled(): Promise<boolean> {
+  if (!isNativeAndroid()) return false;
+  try {
+    const res = await ScreenAgent.isAccessibilityEnabled();
+    return Boolean(res.enabled);
+  } catch {
+    return false;
+  }
+}
+
+export async function openAccessibilitySettings(): Promise<NativeActionResult> {
+  if (!isNativeAndroid()) {
+    return {
+      ok: false,
+      reason: 'NOT_IMPLEMENTED: Accessibility settings require the Android APK',
+    };
+  }
+  try {
+    return await ScreenAgent.openAccessibilitySettings();
+  } catch (err) {
+    return {
+      ok: false,
+      reason: err instanceof Error ? err.message : 'Unable to open Accessibility settings',
+    };
+  }
+}
+
+export async function scheduleNativeAlarm(options: {
+  id: string;
+  title: string;
+  command: string;
+  triggerAtMs: number;
+  repeatDaily: boolean;
+  hour: number;
+  minute: number;
+}): Promise<NativeActionResult> {
+  if (!isNativeAndroid()) {
+    return {
+      ok: false,
+      reason: 'NOT_IMPLEMENTED: Background alarms require the Android APK',
+    };
+  }
+  try {
+    return await NativeScheduler.scheduleAlarm(options);
+  } catch (err) {
+    return {
+      ok: false,
+      reason: err instanceof Error ? err.message : 'Failed to schedule native alarm',
+    };
+  }
+}
+
+export async function cancelNativeAlarm(id: string): Promise<void> {
+  if (!isNativeAndroid()) return;
+  try {
+    await NativeScheduler.cancelAlarm({ id });
+  } catch {
+    // Ignore cancel errors
+  }
+}
+
+export async function consumePendingNativeTask(): Promise<string | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    const res = await NativeScheduler.getPendingTask();
+    return res.command && res.command.trim() ? res.command.trim() : null;
+  } catch {
+    return null;
   }
 }
 
@@ -118,10 +214,7 @@ export async function executeNativeAction(
       try {
         const res = await AppLauncher.launchApp({ query });
         if (res.ok) {
-          return {
-            ok: true,
-            data: res,
-          };
+          return { ok: true, data: res };
         }
         return {
           ok: false,
@@ -134,13 +227,56 @@ export async function executeNativeAction(
         };
       }
     }
+    case 'screen.clickText': {
+      const text = params.text || params.value || '';
+      if (!isNativeAndroid()) {
+        return {
+          ok: false,
+          reason: 'NOT_IMPLEMENTED: screen.clickText — Install the Android APK',
+        };
+      }
+      return ScreenAgent.clickByText({ text });
+    }
+    case 'screen.typeText': {
+      const text = params.text || params.value || '';
+      if (!isNativeAndroid()) {
+        return {
+          ok: false,
+          reason: 'NOT_IMPLEMENTED: screen.typeText — Install the Android APK',
+        };
+      }
+      return ScreenAgent.typeText({ text });
+    }
+    case 'screen.globalAction': {
+      const act = params.action || params.value || '';
+      if (!isNativeAndroid()) {
+        return {
+          ok: false,
+          reason: 'NOT_IMPLEMENTED: screen.globalAction — Install the Android APK',
+        };
+      }
+      return ScreenAgent.globalAction({ action: act });
+    }
+    case 'screen.openUrl': {
+      const url = params.url || params.value || '';
+      if (!isNativeAndroid()) {
+        return {
+          ok: false,
+          reason: `NOT_IMPLEMENTED: screen.openUrl (${url}) — Install the Android APK`,
+        };
+      }
+      return ScreenAgent.openUrl({ url });
+    }
     case 'android.screenTap':
       return {
         ok: false,
-        reason: 'NOT_IMPLEMENTED: android.screenTap — Requires native module',
+        reason: 'NOT_IMPLEMENTED: android.screenTap — Use Accessibility click_text step',
       };
     case 'browser.navigate': {
       const url = params.url || 'target URL';
+      if (isNativeAndroid() && /^https?:\/\//i.test(url)) {
+        return ScreenAgent.openUrl({ url });
+      }
       return {
         ok: false,
         reason: `NOT_IMPLEMENTED: browser.navigate (${url}) — Requires native module`,

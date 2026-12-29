@@ -8,6 +8,7 @@ import { Automation } from './pages/Automation';
 import { Scheduler } from './pages/Scheduler';
 import { Settings } from './pages/Settings';
 import { isScheduleDue } from './core/scheduler';
+import { consumePendingNativeTask } from './core/nativeBridge';
 import { useScheduleStore } from './store/scheduleStore';
 import { useTaskStore } from './store/taskStore';
 import { useSettingsStore } from './store/settingsStore';
@@ -17,6 +18,24 @@ function AppShell() {
   const setOnline = useUIStore((s) => s.setOnline);
   const setInstallPrompt = useUIStore((s) => s.setInstallPrompt);
   const setIsInstalled = useUIStore((s) => s.setIsInstalled);
+
+  useEffect(() => {
+    const checkPending = async () => {
+      const cmd = await consumePendingNativeTask();
+      if (cmd) {
+        void useTaskStore.getState().submitCommand(cmd);
+      }
+    };
+
+    void checkPending();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void checkPending();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);

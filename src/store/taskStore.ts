@@ -2,8 +2,9 @@ import { create } from 'zustand';
 import type { TaskItem, TaskStep } from '../types';
 import { readStorage, writeStorage } from '../core/safeStorage';
 import { createTaskFromIntents, runTaskPipeline } from '../core/taskEngine';
-import { parseCommandIntents } from '../ai/intentParser';
+import { planCommandWithAI } from '../ai/planner';
 import { parseScheduleTimeHint, runMasterAICompletion } from '../ai/masterAI';
+import { speakText } from '../core/voicePlayer';
 import { useUIStore } from './uiStore';
 import { useSettingsStore } from './settingsStore';
 import { useScheduleStore } from './scheduleStore';
@@ -44,6 +45,24 @@ export const useTaskStore = create<TaskState>((set, get) => {
     const ui = useUIStore.getState();
     const settings = useSettingsStore.getState();
 
+    if (step.action === 'screen.wait') {
+      const totalMs = Math.min(30000, Math.max(200, Number(step.params?.ms) || 1500));
+      let elapsed = 0;
+      while (elapsed < totalMs) {
+        if (useUIStore.getState().emergencyStop) {
+          return { ok: false, reason: 'Halted by Emergency Stop.' };
+        }
+        const currStatus = get().tasks.find((t) => t.id === task.id)?.status;
+        if (currStatus === 'stopped' || currStatus === 'paused') {
+          return { ok: false, reason: `Task ${currStatus}.` };
+        }
+        const chunk = Math.min(200, totalMs - elapsed);
+        await new Promise((r) => window.setTimeout(r, chunk));
+        elapsed += chunk;
+      }
+      return { ok: true, summary: `Waited ${Math.round(totalMs / 100) / 10}s.` };
+    }
+
     if (step.action === 'scheduler.create') {
       const hint = parseScheduleTimeHint(step.params?.raw || task.command);
       const created = useScheduleStore.getState().addSchedule({
@@ -54,22 +73,17 @@ export const useTaskStore = create<TaskState>((set, get) => {
       });
       return {
         ok: true,
-        summary: `Schedule created (${created.kind} at ${created.time}). Runs while app is open.`,
+        summary: `Schedule created (${created.kind} at ${created.time}).`,
       };
     }
 
     if (step.action === 'voice.speak') {
-      if (!settings.permissions.voice) {
-        return { ok: false, reason: 'Voice permission is disabled in Settings.' };
-      }
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        return { ok: false, reason: 'SpeechSynthesis API is not supported in this browser.' };
-      }
       const text = step.params?.text || task.command;
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = settings.voiceLang;
-      window.speechSynthesis.speak(utterance);
-      return { ok: true, summary: `Spoken via SpeechSynthesis (${settings.voiceLang}).` };
+      const res = await speakText(text);
+      if (!res.ok) {
+        return { ok: false, reason: res.reason || 'Voice playback failed.' };
+      }
+      return { ok: true, summary: `Spoken via ${res.engine} voice.` };
     }
 
     // chat.respond or coding.generate -> use active AIProvider
@@ -119,10 +133,16 @@ export const useTaskStore = create<TaskState>((set, get) => {
         return null;
       }
 
-      const intents = parseCommandIntents(clean);
+      const { understood, intents } = await planCommandWithAI(
+        clean,
+        useSettingsStore.getState().providerSettings
+      );
       if (intents.length === 0) return null;
 
       const task = createTaskFromIntents(clean, intents);
+      if (understood && understood.trim()) {
+        task.title = understood.trim().slice(0, 64);
+      }
 
       if (task.requiresConfirm) {
         const perms = useSettingsStore.getState().permissions;

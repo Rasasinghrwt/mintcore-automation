@@ -48,6 +48,7 @@ const LIVE_ACTIONS = new Set([
   'coding.generate',
   'scheduler.create',
   'voice.speak',
+  'screen.wait',
 ]);
 
 export async function runTaskPipeline(task: TaskItem, hooks: StepRunnerHooks): Promise<void> {

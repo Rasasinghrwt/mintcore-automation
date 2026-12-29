@@ -160,11 +160,22 @@ export type IntentAction =
   | 'browser.navigate'
   | 'android.launchApp'
   | 'android.screenTap'
+  | 'screen.wait'
+  | 'screen.clickText'
+  | 'screen.typeText'
+  | 'screen.globalAction'
+  | 'screen.openUrl'
   | 'files.manage'
   | 'files.pick'
   | 'video.process'
   | 'youtube.api'
   | 'integrations.external';
+
+export interface PlannedStep {
+  action: 'launch_app' | 'wait' | 'click_text' | 'type_text' | 'open_url' | 'global_action' | 'speak';
+  value?: string;
+  ms?: number;
+}
 
 export interface ParsedIntent {
   rawSegment: string;
