@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import type {
   AuditLogEntry,
+  GeminiVoiceName,
   MemoryState,
   PermissionsState,
   ProviderSettings,
+  VoiceEngine,
   VoiceLang,
 } from '../types';
 import { readStorage, writeStorage } from '../core/safeStorage';
@@ -22,15 +24,29 @@ const DEFAULT_PROVIDER: ProviderSettings = {
   accessToken: '',
 };
 
+interface VoiceSettingsStored {
+  voiceEngine: VoiceEngine;
+  geminiVoice: GeminiVoiceName;
+}
+
+const DEFAULT_VOICE_SETTINGS: VoiceSettingsStored = {
+  voiceEngine: 'gemini',
+  geminiVoice: 'Kore',
+};
+
 interface SettingsState {
   providerSettings: ProviderSettings;
   voiceLang: VoiceLang;
+  voiceEngine: VoiceEngine;
+  geminiVoice: GeminiVoiceName;
   permissions: PermissionsState;
   auditLog: AuditLogEntry[];
   memory: MemoryState;
 
   setProviderSettings: (partial: Partial<ProviderSettings>) => void;
   setVoiceLang: (lang: VoiceLang) => void;
+  setVoiceEngine: (engine: VoiceEngine) => void;
+  setGeminiVoice: (voice: GeminiVoiceName) => void;
   setPermission: (key: keyof PermissionsState, value: boolean) => void;
   recordAudit: (action: string, detail: string, approved: boolean, reason?: string) => void;
   setPreference: (key: string, value: string) => void;
@@ -40,23 +56,47 @@ interface SettingsState {
   reloadFromStorage: () => void;
 }
 
-export const useSettingsStore = create<SettingsState>((set, get) => ({
-  providerSettings: readStorage<ProviderSettings>('mintcore.provider', DEFAULT_PROVIDER),
-  voiceLang: readStorage<VoiceLang>('mintcore.voiceLang', 'hi-IN'),
-  permissions: loadPermissions(),
-  auditLog: loadAuditLog(),
-  memory: loadMemory(),
+export const useSettingsStore = create<SettingsState>((set, get) => {
+  const initialVoice = readStorage<VoiceSettingsStored>(
+    'mintcore.voiceSettings',
+    DEFAULT_VOICE_SETTINGS
+  );
 
-  setProviderSettings: (partial) => {
-    const next = { ...get().providerSettings, ...partial };
-    writeStorage('mintcore.provider', next);
-    set({ providerSettings: next });
-  },
+  return {
+    providerSettings: readStorage<ProviderSettings>('mintcore.provider', DEFAULT_PROVIDER),
+    voiceLang: readStorage<VoiceLang>('mintcore.voiceLang', 'hi-IN'),
+    voiceEngine: initialVoice.voiceEngine || 'gemini',
+    geminiVoice: initialVoice.geminiVoice || 'Kore',
+    permissions: loadPermissions(),
+    auditLog: loadAuditLog(),
+    memory: loadMemory(),
 
-  setVoiceLang: (voiceLang) => {
-    writeStorage('mintcore.voiceLang', voiceLang);
-    set({ voiceLang });
-  },
+    setProviderSettings: (partial) => {
+      const next = { ...get().providerSettings, ...partial };
+      writeStorage('mintcore.provider', next);
+      set({ providerSettings: next });
+    },
+
+    setVoiceLang: (voiceLang) => {
+      writeStorage('mintcore.voiceLang', voiceLang);
+      set({ voiceLang });
+    },
+
+    setVoiceEngine: (voiceEngine) => {
+      writeStorage('mintcore.voiceSettings', {
+        voiceEngine,
+        geminiVoice: get().geminiVoice,
+      });
+      set({ voiceEngine });
+    },
+
+    setGeminiVoice: (geminiVoice) => {
+      writeStorage('mintcore.voiceSettings', {
+        voiceEngine: get().voiceEngine,
+        geminiVoice,
+      });
+      set({ geminiVoice });
+    },
 
   setPermission: (key, value) => {
     const next = { ...get().permissions, [key]: value };
@@ -112,13 +152,20 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({ memory: next });
   },
 
-  reloadFromStorage: () => {
-    set({
-      providerSettings: readStorage<ProviderSettings>('mintcore.provider', DEFAULT_PROVIDER),
-      voiceLang: readStorage<VoiceLang>('mintcore.voiceLang', 'hi-IN'),
-      permissions: loadPermissions(),
-      auditLog: loadAuditLog(),
-      memory: loadMemory(),
-    });
-  },
-}));
+    reloadFromStorage: () => {
+      const voice = readStorage<VoiceSettingsStored>(
+        'mintcore.voiceSettings',
+        DEFAULT_VOICE_SETTINGS
+      );
+      set({
+        providerSettings: readStorage<ProviderSettings>('mintcore.provider', DEFAULT_PROVIDER),
+        voiceLang: readStorage<VoiceLang>('mintcore.voiceLang', 'hi-IN'),
+        voiceEngine: voice.voiceEngine || 'gemini',
+        geminiVoice: voice.geminiVoice || 'Kore',
+        permissions: loadPermissions(),
+        auditLog: loadAuditLog(),
+        memory: loadMemory(),
+      });
+    },
+  };
+});

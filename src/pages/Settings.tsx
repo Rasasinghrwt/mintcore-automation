@@ -10,7 +10,13 @@ import {
   Upload,
   Wifi,
 } from 'lucide-react';
-import type { PermissionsState, ProviderKind, VoiceLang } from '../types';
+import type {
+  GeminiVoiceName,
+  PermissionsState,
+  ProviderKind,
+  VoiceEngine,
+  VoiceLang,
+} from '../types';
 import {
   clearAllStorage,
   exportAllStorage,
@@ -51,6 +57,10 @@ export function Settings() {
   const setProviderSettings = useSettingsStore((s) => s.setProviderSettings);
   const voiceLang = useSettingsStore((s) => s.voiceLang);
   const setVoiceLang = useSettingsStore((s) => s.setVoiceLang);
+  const voiceEngine = useSettingsStore((s) => s.voiceEngine);
+  const setVoiceEngine = useSettingsStore((s) => s.setVoiceEngine);
+  const geminiVoice = useSettingsStore((s) => s.geminiVoice);
+  const setGeminiVoice = useSettingsStore((s) => s.setGeminiVoice);
   const permissions = useSettingsStore((s) => s.permissions);
   const setPermission = useSettingsStore((s) => s.setPermission);
   const auditLog = useSettingsStore((s) => s.auditLog);
@@ -294,6 +304,49 @@ export function Settings() {
           >
             <option value="hi-IN">Hindi (hi-IN)</option>
             <option value="en-IN">English India (en-IN)</option>
+          </select>
+        </div>
+
+        <div className="space-y-1.5">
+          <span className="text-xs text-slate-400">Voice Engine</span>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { id: 'gemini', label: 'Gemini Natural Voice (Cloud)' },
+                { id: 'device', label: 'Device Offline Voice' },
+              ] as Array<{ id: VoiceEngine; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={voiceEngine === opt.id}
+                onClick={() => setVoiceEngine(opt.id)}
+                className={`min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                  voiceEngine === opt.id
+                    ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                    : 'border-slate-800 bg-[#0B1120] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="gemini-voice" className="text-xs text-slate-400">
+            Gemini Voice
+          </label>
+          <select
+            id="gemini-voice"
+            value={geminiVoice}
+            onChange={(e) => setGeminiVoice(e.target.value as GeminiVoiceName)}
+            className="min-h-[44px] w-full rounded-xl border border-slate-800 bg-[#0B1120] px-3 text-sm text-slate-100 focus:border-emerald-500/60 focus:outline-none"
+          >
+            <option value="Kore">Kore (Balanced)</option>
+            <option value="Aoede">Aoede (Warm)</option>
+            <option value="Puck">Puck (Energetic)</option>
+            <option value="Charon">Charon (Deep)</option>
           </select>
         </div>
 

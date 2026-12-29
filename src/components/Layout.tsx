@@ -4,6 +4,7 @@ import { useUIStore } from '../store/uiStore';
 import { BottomNav } from './BottomNav';
 import { ConfirmModal } from './ConfirmModal';
 import { ToastContainer } from './Toast';
+import { VoiceAgentModal } from './VoiceAgentModal';
 
 export function Layout({ children }: { children: ReactNode }) {
   const online = useUIStore((s) => s.online);
@@ -59,6 +60,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <BottomNav />
       <ConfirmModal />
+      <VoiceAgentModal />
       <ToastContainer />
     </div>
   );

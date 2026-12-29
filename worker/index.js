@@ -117,6 +117,63 @@ async function handleOpenAICompatible(messages, system, env) {
   return { ok: true, status: 200, reply: reply.trim() };
 }
 
+async function handleGeminiTTS(text, voice, env) {
+  const model = (env.AI_TTS_MODEL || 'gemini-2.5-flash-preview-tts').trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent`;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': env.AI_API_KEY,
+    },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: {
+              voiceName: voice || 'Kore',
+            },
+          },
+        },
+      },
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      error: data?.error?.message || `Gemini TTS error (${res.status})`,
+    };
+  }
+
+  const parts = data?.candidates?.[0]?.content?.parts;
+  const audioPart = Array.isArray(parts)
+    ? parts.find((p) => p?.inlineData?.data)
+    : null;
+
+  if (!audioPart?.inlineData?.data) {
+    return {
+      ok: false,
+      status: 502,
+      error: 'Gemini TTS returned no audio data.',
+    };
+  }
+
+  return {
+    ok: true,
+    status: 200,
+    audioBase64: audioPart.inlineData.data,
+    mimeType: audioPart.inlineData.mimeType || 'audio/L16;rate=24000',
+  };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -131,6 +188,62 @@ export default {
         configured: Boolean(env.AI_API_KEY),
         provider: env.AI_PROVIDER || 'unconfigured',
       });
+    }
+
+    if (url.pathname === '/api/tts' && request.method === 'POST') {
+      if (env.APP_ACCESS_TOKEN) {
+        const provided = request.headers.get('x-app-token') || '';
+        if (provided !== env.APP_ACCESS_TOKEN) {
+          return jsonResponse(
+            { ok: false, error: 'Unauthorized: invalid x-app-token' },
+            401
+          );
+        }
+      }
+
+      if (!env.AI_API_KEY) {
+        return jsonResponse(
+          { ok: false, error: 'AI_API_KEY not configured on server' },
+          503
+        );
+      }
+
+      let payload;
+      try {
+        payload = await request.json();
+      } catch {
+        return jsonResponse({ ok: false, error: 'Invalid JSON request body' }, 400);
+      }
+
+      const text = typeof payload?.text === 'string' ? payload.text.trim() : '';
+      const voice = typeof payload?.voice === 'string' ? payload.voice.trim() : 'Kore';
+
+      if (!text) {
+        return jsonResponse({ ok: false, error: 'Request body must include non-empty text.' }, 400);
+      }
+
+      try {
+        const result = await handleGeminiTTS(text, voice, env);
+        if (!result.ok) {
+          return jsonResponse({ ok: false, error: result.error }, result.status || 502);
+        }
+        return jsonResponse(
+          {
+            ok: true,
+            audioBase64: result.audioBase64,
+            mimeType: result.mimeType,
+          },
+          200
+        );
+      } catch (err) {
+        return jsonResponse(
+          {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Unexpected Worker TTS error',
+          },
+          500
+        );
+      }
     }
 
     if (url.pathname === '/api/ai' && request.method === 'POST') {

@@ -4,6 +4,7 @@ export const STORAGE_KEYS = [
   'mintcore.schedules',
   'mintcore.provider',
   'mintcore.voiceLang',
+  'mintcore.voiceSettings',
   'mintcore.perms',
   'mintcore.audit',
   'mintcore.memory',

@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
+  AudioLines,
   Copy,
   History,
   Paperclip,
@@ -25,6 +26,7 @@ import { useSettingsStore } from '../store/settingsStore';
 import { useUIStore } from '../store/uiStore';
 import { Markdown } from '../components/Markdown';
 import { VoiceButton } from '../components/VoiceButton';
+import { speakText } from '../core/voicePlayer';
 import { uid } from '../core/taskEngine';
 
 const STARTER_CHIPS = [
@@ -44,11 +46,10 @@ export function Chat() {
   const updateMessage = useChatStore((s) => s.updateMessage);
 
   const providerSettings = useSettingsStore((s) => s.providerSettings);
-  const voiceLang = useSettingsStore((s) => s.voiceLang);
-  const voicePerm = useSettingsStore((s) => s.permissions.voice);
 
   const emergencyStop = useUIStore((s) => s.emergencyStop);
   const addToast = useUIStore((s) => s.addToast);
+  const openVoiceAgent = useUIStore((s) => s.openVoiceAgent);
   const registerAbortController = useUIStore((s) => s.registerAbortController);
   const unregisterAbortController = useUIStore((s) => s.unregisterAbortController);
 
@@ -174,19 +175,11 @@ export function Chat() {
     }
   };
 
-  const handleSpeak = (content: string) => {
-    if (!voicePerm) {
-      addToast('Voice permission is disabled in Settings', 'warning');
-      return;
+  const handleSpeak = async (content: string) => {
+    const res = await speakText(content);
+    if (!res.ok && res.reason) {
+      addToast(res.reason, 'warning');
     }
-    if (!('speechSynthesis' in window)) {
-      addToast('SpeechSynthesis is unsupported in this browser', 'warning');
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(content.replace(/[#`*>_]/g, ' '));
-    utterance.lang = voiceLang;
-    window.speechSynthesis.speak(utterance);
   };
 
   return (
@@ -209,15 +202,26 @@ export function Chat() {
           {activeSession?.title || 'AI Chat'}
         </h1>
 
-        <button
-          type="button"
-          onClick={() => setHistoryOpen((o) => !o)}
-          aria-expanded={historyOpen}
-          className="min-h-[44px] inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-700 bg-[#0B1120] px-3 text-xs font-medium text-slate-300 hover:border-emerald-500/50 transition"
-        >
-          <History className="h-4 w-4" />
-          History
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={openVoiceAgent}
+            aria-label="Open Voice AI Agent"
+            title="Voice AI Agent (Live Talk)"
+            className="min-h-[44px] min-w-[44px] inline-flex shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition"
+          >
+            <AudioLines className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setHistoryOpen((o) => !o)}
+            aria-expanded={historyOpen}
+            className="min-h-[44px] inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-700 bg-[#0B1120] px-3 text-xs font-medium text-slate-300 hover:border-emerald-500/50 transition"
+          >
+            <History className="h-4 w-4" />
+            History
+          </button>
+        </div>
 
         {/* History Dropdown */}
         {historyOpen ? (

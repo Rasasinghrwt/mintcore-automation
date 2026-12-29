@@ -136,6 +136,10 @@ export type ProviderKind = 'mock' | 'http';
 
 export type VoiceLang = 'hi-IN' | 'en-IN';
 
+export type VoiceEngine = 'gemini' | 'device';
+
+export type GeminiVoiceName = 'Kore' | 'Aoede' | 'Puck' | 'Charon';
+
 export interface ProviderSettings {
   provider: ProviderKind;
   backendUrl: string;

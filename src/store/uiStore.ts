@@ -20,10 +20,13 @@ interface UIState {
   installPrompt: BeforeInstallPromptEvent | null;
   isInstalled: boolean;
   activeControllers: AbortController[];
+  voiceAgentOpen: boolean;
 
   setOnline: (online: boolean) => void;
   setInstallPrompt: (event: BeforeInstallPromptEvent | null) => void;
   setIsInstalled: (installed: boolean) => void;
+  openVoiceAgent: () => void;
+  closeVoiceAgent: () => void;
   registerAbortController: (controller: AbortController) => void;
   unregisterAbortController: (controller: AbortController) => void;
   triggerEmergencyStop: () => void;
@@ -45,10 +48,13 @@ export const useUIStore = create<UIState>((set, get) => ({
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(display-mode: standalone)').matches,
   activeControllers: [],
+  voiceAgentOpen: false,
 
   setOnline: (online) => set({ online }),
   setInstallPrompt: (installPrompt) => set({ installPrompt }),
   setIsInstalled: (isInstalled) => set({ isInstalled }),
+  openVoiceAgent: () => set({ voiceAgentOpen: true }),
+  closeVoiceAgent: () => set({ voiceAgentOpen: false }),
 
   registerAbortController: (controller) =>
     set((state) => ({

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Bot, CalendarClock, MessageSquare, Settings, Zap } from 'lucide-react';
+import { AudioLines, Bot, CalendarClock, MessageSquare, Settings, Zap } from 'lucide-react';
 import { QuickCommandBar } from '../components/QuickCommandBar';
 import { StatusPill } from '../components/StatusPill';
 import { TaskCard } from '../components/TaskCard';
@@ -21,6 +21,7 @@ export function Home() {
   const tasks = useTaskStore((s) => s.tasks);
   const submitCommand = useTaskStore((s) => s.submitCommand);
   const emergencyStop = useUIStore((s) => s.emergencyStop);
+  const openVoiceAgent = useUIStore((s) => s.openVoiceAgent);
 
   const activeProvider = resolveProvider(providerSettings);
   const activeTasks = tasks.filter((t) =>
@@ -50,22 +51,33 @@ export function Home() {
         </p>
       </section>
 
-      {/* AI Status Card */}
-      <section className="rounded-2xl border border-slate-800 bg-[#111C2E] p-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 animate-emeraldPulse">
-            <Bot className="h-6 w-6" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-100">
-              {emergencyStop ? 'Master AI Halted' : 'Master AI Online'}
+      {/* AI Status Card + Live Talk */}
+      <section className="rounded-2xl border border-slate-800 bg-[#111C2E] p-4 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 animate-emeraldPulse">
+              <Bot className="h-6 w-6" />
             </div>
-            <div className="text-xs text-slate-400 truncate">
-              Provider: {activeProvider.name}
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-slate-100">
+                {emergencyStop ? 'Master AI Halted' : 'Master AI Online'}
+              </div>
+              <div className="text-xs text-slate-400 truncate">
+                Provider: {activeProvider.name}
+              </div>
             </div>
           </div>
+          <StatusPill status={emergencyStop ? 'stopped' : 'live'} />
         </div>
-        <StatusPill status={emergencyStop ? 'stopped' : 'live'} />
+
+        <button
+          type="button"
+          onClick={openVoiceAgent}
+          className="min-h-[46px] w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-slate-950 hover:bg-emerald-400 transition"
+        >
+          <AudioLines className="h-4 w-4" />
+          Voice AI Agent (Live Talk)
+        </button>
       </section>
 
       {/* Quick Command Input */}
