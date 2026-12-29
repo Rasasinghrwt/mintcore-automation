@@ -1,8 +1,58 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { IntentAction, NativeActionResult } from '../types';
 
+export interface InstalledAppInfo {
+  name: string;
+  packageName: string;
+}
+
+interface LaunchAppResponse {
+  ok: boolean;
+  launchedApp?: string;
+  packageName?: string;
+  reason?: string;
+}
+
+interface AppLauncherPluginInterface {
+  listInstalledApps(): Promise<{ apps: InstalledAppInfo[] }>;
+  launchApp(options: { query: string }): Promise<LaunchAppResponse>;
+}
+
+const AppLauncher = registerPlugin<AppLauncherPluginInterface>('AppLauncher');
+
+export function isNativeAndroid(): boolean {
+  return Capacitor.isNativePlatform();
+}
+
+function extractAppQuery(raw: string): string {
+  const cleaned = raw
+    .replace(/\b(kholo|open|launch|start|chalu|karo|app)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || raw.trim();
+}
+
+export async function listInstalledApps(): Promise<NativeActionResult> {
+  if (!isNativeAndroid()) {
+    return {
+      ok: false,
+      reason: 'NOT_IMPLEMENTED: android.listInstalledApps — Install the Android APK to list apps',
+    };
+  }
+  try {
+    const res = await AppLauncher.listInstalledApps();
+    return { ok: true, data: res.apps };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: err instanceof Error ? err.message : 'Failed to list installed apps',
+    };
+  }
+}
+
 /**
- * Single integration boundary for future Android Capacitor plugins and backend-only APIs.
- * Every unimplemented native/backend action returns an honest failure result.
+ * Single integration boundary for Android Capacitor plugins and backend-only APIs.
+ * Unimplemented native/backend actions always return an honest failure result.
  */
 export async function executeNativeAction(
   action: IntentAction,
@@ -10,11 +60,35 @@ export async function executeNativeAction(
 ): Promise<NativeActionResult> {
   switch (action) {
     case 'android.launchApp': {
-      const target = params.target || 'target app';
-      return {
-        ok: false,
-        reason: `NOT_IMPLEMENTED: android.launchApp (${target}) — Requires native module`,
-      };
+      const rawTarget = params.query || params.target || '';
+      const query = extractAppQuery(rawTarget);
+
+      if (!isNativeAndroid()) {
+        return {
+          ok: false,
+          reason:
+            'NOT_IMPLEMENTED: android.launchApp — Install the Android APK to launch apps',
+        };
+      }
+
+      try {
+        const res = await AppLauncher.launchApp({ query });
+        if (res.ok) {
+          return {
+            ok: true,
+            data: res,
+          };
+        }
+        return {
+          ok: false,
+          reason: res.reason || `APP_NOT_FOUND: ${query}`,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          reason: err instanceof Error ? err.message : `APP_LAUNCH_FAILED: ${query}`,
+        };
+      }
     }
     case 'android.screenTap':
       return {

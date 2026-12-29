@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MINTCORE AUTOMATION</string>
+    <string name="title_activity_main">MINTCORE AUTOMATION</string>
+    <string name="package_name">com.mintcore.automation</string>
+    <string name="custom_url_scheme">com.mintcore.automation</string>
+</resources>

@@ -112,7 +112,16 @@ export async function runTaskPipeline(task: TaskItem, hooks: StepRunnerHooks): P
     if (LIVE_ACTIONS.has(step.action)) {
       result = await hooks.executeLiveStep(step, task);
     } else {
-      result = await executeNativeAction(step.action, step.params);
+      const nativeRes = await executeNativeAction(step.action, step.params);
+      const data = nativeRes.data as { launchedApp?: string; packageName?: string } | undefined;
+      result = {
+        ok: nativeRes.ok,
+        reason: nativeRes.reason,
+        summary:
+          nativeRes.ok && data?.launchedApp
+            ? `Launched **${data.launchedApp}** (\`${data.packageName}\`)`
+            : undefined,
+      };
     }
 
     // Re-check pause/stop after async step
