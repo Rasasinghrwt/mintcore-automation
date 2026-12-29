@@ -4,6 +4,11 @@ import { parseCommandIntents } from '../ai/intentParser';
 import { resolveProvider } from '../ai/masterAI';
 import type { AIMessageInput } from '../ai/provider';
 import { speakText, stopSpeaking } from '../core/voicePlayer';
+import {
+  isNativeAndroid,
+  startNativeSpeech,
+  stopNativeSpeech,
+} from '../core/nativeBridge';
 import { useSettingsStore } from '../store/settingsStore';
 import { useTaskStore } from '../store/taskStore';
 import { useUIStore } from '../store/uiStore';
@@ -103,6 +108,7 @@ export function VoiceAgentModal() {
       // Ignore cleanup errors
     }
     recognitionRef.current = null;
+    void stopNativeSpeech();
 
     try {
       abortRef.current?.abort();
@@ -138,6 +144,33 @@ export function VoiceAgentModal() {
     if (!useSettingsStore.getState().permissions.voice) {
       setStatusNote('Voice permission is disabled in Settings.');
       setAgentState('idle');
+      return;
+    }
+
+    if (isNativeAndroid()) {
+      setStatusNote('');
+      setAgentState('listening');
+      void startNativeSpeech(useSettingsStore.getState().voiceLang).then((res) => {
+        if (!activeSessionRef.current || mutedRef.current) {
+          setAgentState('idle');
+          return;
+        }
+        if (res.ok && res.transcript) {
+          void handleUserUtterance(res.transcript);
+          return;
+        }
+        if (res.error === 'no-speech') {
+          setStatusNote('No speech detected. Listening again...');
+          window.setTimeout(() => startListeningTurn(), 300);
+          return;
+        }
+        if (res.error === 'aborted') {
+          setAgentState('idle');
+          return;
+        }
+        setStatusNote(`Mic error: ${res.error || 'unknown'}`);
+        setAgentState('idle');
+      });
       return;
     }
 

@@ -18,12 +18,47 @@ interface AppLauncherPluginInterface {
   launchApp(options: { query: string }): Promise<LaunchAppResponse>;
 }
 
+export interface NativeSpeechResult {
+  ok: boolean;
+  transcript?: string;
+  error?: string;
+}
+
+interface NativeSpeechPluginInterface {
+  startListening(options: { language: string }): Promise<NativeSpeechResult>;
+  stopListening(): Promise<void>;
+}
+
 const AppLauncher = registerPlugin<AppLauncherPluginInterface>('AppLauncher');
+const NativeSpeech = registerPlugin<NativeSpeechPluginInterface>('NativeSpeech');
 
 export const NATIVE_BACKEND_URL = 'https://mintcore-automation.rasarawat6644.workers.dev';
 
 export function isNativeAndroid(): boolean {
   return Capacitor.isNativePlatform();
+}
+
+export async function startNativeSpeech(language: string): Promise<NativeSpeechResult> {
+  if (!isNativeAndroid()) {
+    return { ok: false, error: 'NOT_IMPLEMENTED: NativeSpeech requires Android APK' };
+  }
+  try {
+    return await NativeSpeech.startListening({ language });
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'NativeSpeech failed',
+    };
+  }
+}
+
+export async function stopNativeSpeech(): Promise<void> {
+  if (!isNativeAndroid()) return;
+  try {
+    await NativeSpeech.stopListening();
+  } catch {
+    // Ignore stop errors
+  }
 }
 
 export function getDefaultBackendUrl(): string {

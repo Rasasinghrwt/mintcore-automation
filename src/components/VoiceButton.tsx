@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff } from 'lucide-react';
+import {
+  isNativeAndroid,
+  startNativeSpeech,
+  stopNativeSpeech,
+} from '../core/nativeBridge';
 import { useSettingsStore } from '../store/settingsStore';
 import { useUIStore } from '../store/uiStore';
 
@@ -51,7 +56,8 @@ export function VoiceButton({
 
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
-  const supported = Boolean(getSpeechRecognitionCtor());
+  const nativeMode = isNativeAndroid();
+  const supported = nativeMode || Boolean(getSpeechRecognitionCtor());
 
   useEffect(() => {
     return () => {
@@ -60,12 +66,31 @@ export function VoiceButton({
       } catch {
         // Ignore cleanup errors
       }
+      void stopNativeSpeech();
     };
   }, []);
 
   const toggleListen = () => {
     if (!voiceAllowed) {
       addToast('Voice permission is disabled in Settings', 'warning');
+      return;
+    }
+
+    if (nativeMode) {
+      if (listening) {
+        void stopNativeSpeech();
+        setListening(false);
+        return;
+      }
+      setListening(true);
+      void startNativeSpeech(voiceLang).then((res) => {
+        setListening(false);
+        if (res.ok && res.transcript) {
+          onTranscript(res.transcript);
+        } else if (res.error && res.error !== 'aborted') {
+          addToast(`Voice recognition error: ${res.error}`, 'error');
+        }
+      });
       return;
     }
 
