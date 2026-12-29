@@ -20,8 +20,17 @@ interface AppLauncherPluginInterface {
 
 const AppLauncher = registerPlugin<AppLauncherPluginInterface>('AppLauncher');
 
+export const NATIVE_BACKEND_URL = 'https://mintcore-automation.rasarawat6644.workers.dev';
+
 export function isNativeAndroid(): boolean {
   return Capacitor.isNativePlatform();
+}
+
+export function getDefaultBackendUrl(): string {
+  if (isNativeAndroid()) {
+    return NATIVE_BACKEND_URL;
+  }
+  return typeof window !== 'undefined' ? window.location.origin : '';
 }
 
 function extractAppQuery(raw: string): string {

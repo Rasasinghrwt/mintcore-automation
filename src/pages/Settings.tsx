@@ -16,6 +16,7 @@ import {
   exportAllStorage,
   importAllStorage,
 } from '../core/safeStorage';
+import { getDefaultBackendUrl } from '../core/nativeBridge';
 import { useChatStore } from '../store/chatStore';
 import { useScheduleStore } from '../store/scheduleStore';
 import { useSettingsStore } from '../store/settingsStore';
@@ -86,9 +87,7 @@ export function Settings() {
   const importInputRef = useRef<HTMLInputElement>(null);
 
   const handleTestConnection = async () => {
-    const rawUrl =
-      providerSettings.backendUrl.trim() ||
-      (typeof window !== 'undefined' ? window.location.origin : '');
+    const rawUrl = providerSettings.backendUrl.trim() || getDefaultBackendUrl();
     const url = rawUrl.replace(/\/+$/, '');
     if (!url) {
       addToast('Enter a backend URL first', 'warning');
@@ -244,7 +243,7 @@ export function Settings() {
             type="url"
             value={providerSettings.backendUrl}
             onChange={(e) => setProviderSettings({ backendUrl: e.target.value })}
-            placeholder={typeof window !== 'undefined' ? window.location.origin : 'Same-origin'}
+            placeholder={getDefaultBackendUrl() || 'Same-origin'}
             className="min-h-[44px] w-full rounded-xl border border-slate-800 bg-[#0B1120] px-3 text-sm text-slate-100 focus:border-emerald-500/60 focus:outline-none"
           />
         </div>

@@ -14,10 +14,11 @@ import {
   savePermissions,
 } from '../core/security';
 import { createProjectMemory, loadMemory, saveMemory } from '../core/memory';
+import { getDefaultBackendUrl } from '../core/nativeBridge';
 
 const DEFAULT_PROVIDER: ProviderSettings = {
   provider: 'mock',
-  backendUrl: typeof window !== 'undefined' ? window.location.origin : '',
+  backendUrl: getDefaultBackendUrl(),
   accessToken: '',
 };
 

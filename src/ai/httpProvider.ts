@@ -1,3 +1,4 @@
+import { getDefaultBackendUrl } from '../core/nativeBridge';
 import type { AICompleteParams, AIProvider } from './provider';
 
 export interface HttpProviderConfig {
@@ -14,9 +15,7 @@ export class HttpProvider implements AIProvider {
   private readonly timeoutMs: number;
 
   constructor(config: HttpProviderConfig) {
-    const rawUrl =
-      config.backendUrl?.trim() ||
-      (typeof window !== 'undefined' ? window.location.origin : '');
+    const rawUrl = config.backendUrl?.trim() || getDefaultBackendUrl();
     this.backendUrl = rawUrl.replace(/\/+$/, '');
     this.accessToken = config.accessToken?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 30000;
