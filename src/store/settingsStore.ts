@@ -17,7 +17,7 @@ import { createProjectMemory, loadMemory, saveMemory } from '../core/memory';
 
 const DEFAULT_PROVIDER: ProviderSettings = {
   provider: 'mock',
-  backendUrl: 'http://localhost:8787',
+  backendUrl: typeof window !== 'undefined' ? window.location.origin : '',
   accessToken: '',
 };
 

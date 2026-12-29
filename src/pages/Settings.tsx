@@ -86,7 +86,10 @@ export function Settings() {
   const importInputRef = useRef<HTMLInputElement>(null);
 
   const handleTestConnection = async () => {
-    const url = providerSettings.backendUrl.replace(/\/+$/, '');
+    const rawUrl =
+      providerSettings.backendUrl.trim() ||
+      (typeof window !== 'undefined' ? window.location.origin : '');
+    const url = rawUrl.replace(/\/+$/, '');
     if (!url) {
       addToast('Enter a backend URL first', 'warning');
       return;
@@ -96,16 +99,33 @@ export function Settings() {
     try {
       const headers: Record<string, string> = {};
       if (providerSettings.accessToken.trim()) {
+        headers['x-app-token'] = providerSettings.accessToken.trim();
         headers.Authorization = `Bearer ${providerSettings.accessToken.trim()}`;
       }
       const res = await fetch(`${url}/api/health`, { headers });
-      const data = (await res.json().catch(() => ({}))) as { status?: string; provider?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        status?: string;
+        configured?: boolean;
+        provider?: string;
+        error?: string;
+      };
       if (!res.ok) {
-        setHealthStatus(`Failed: HTTP ${res.status}`);
+        setHealthStatus(`Failed: HTTP ${res.status}${data.error ? ` (${data.error})` : ''}`);
         addToast('Connection failed', 'error');
       } else {
-        setHealthStatus(`Connected (${data.status || 'ok'}${data.provider ? ` • ${data.provider}` : ''})`);
-        addToast('Backend connected', 'success');
+        const providerLabel = data.provider || 'unconfigured';
+        const keyLabel =
+          typeof data.configured === 'boolean'
+            ? data.configured
+              ? 'AI_API_KEY configured'
+              : 'AI_API_KEY missing on server'
+            : data.status || 'ok';
+        setHealthStatus(`Connected • ${providerLabel} • ${keyLabel}`);
+        addToast(
+          data.configured === false ? 'Connected (AI_API_KEY missing)' : 'Backend connected',
+          data.configured === false ? 'warning' : 'success'
+        );
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Network error';
@@ -224,7 +244,7 @@ export function Settings() {
             type="url"
             value={providerSettings.backendUrl}
             onChange={(e) => setProviderSettings({ backendUrl: e.target.value })}
-            placeholder="http://localhost:8787"
+            placeholder={typeof window !== 'undefined' ? window.location.origin : 'Same-origin'}
             className="min-h-[44px] w-full rounded-xl border border-slate-800 bg-[#0B1120] px-3 text-sm text-slate-100 focus:border-emerald-500/60 focus:outline-none"
           />
         </div>

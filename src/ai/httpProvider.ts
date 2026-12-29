@@ -14,7 +14,10 @@ export class HttpProvider implements AIProvider {
   private readonly timeoutMs: number;
 
   constructor(config: HttpProviderConfig) {
-    this.backendUrl = config.backendUrl.replace(/\/+$/, '');
+    const rawUrl =
+      config.backendUrl?.trim() ||
+      (typeof window !== 'undefined' ? window.location.origin : '');
+    this.backendUrl = rawUrl.replace(/\/+$/, '');
     this.accessToken = config.accessToken?.trim() || undefined;
     this.timeoutMs = config.timeoutMs ?? 30000;
   }
@@ -35,6 +38,7 @@ export class HttpProvider implements AIProvider {
         'Content-Type': 'application/json',
       };
       if (this.accessToken) {
+        headers['x-app-token'] = this.accessToken;
         headers.Authorization = `Bearer ${this.accessToken}`;
       }
 
